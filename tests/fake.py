@@ -1,0 +1,28 @@
+"""Small executable worker used by the CLI tests."""
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+prompt = sys.stdin.read()
+model, effort = sys.argv[1:]
+with Path("calls").open("a") as log:
+    print(model, effort, file=log)
+Path("prompt").write_text(prompt)
+if model == "stuck":
+    print("Done!")
+elif model == "partial":
+    if Path("title").exists():
+        Path("done").touch()
+    else:
+        Path("title").touch()
+elif model == "limited":
+    Path("title").touch()
+    print("Saved the title")
+    sys.exit(75)
+elif model == "slow" or (model == "interrupted" and not Path("child").exists()):
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    Path("child").write_text(str(child.pid))
+    time.sleep(120)
+else:
+    Path("done").touch()

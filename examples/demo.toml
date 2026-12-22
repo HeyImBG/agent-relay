@@ -1,0 +1,17 @@
+[[workers]]
+name = "draft"
+provider = "local"
+model = "writer"
+command = ["python3", "worker.py", "{model}"]
+efforts = ["low", "medium", "medium", "high"]
+strength = 1
+prior = [0.9, 0.8, 0.4, 0.3]
+
+[[workers]]
+name = "finish"
+provider = "backup"
+model = "editor"
+command = ["python3", "worker.py", "{model}"]
+efforts = ["low", "medium", "high", "high"]
+strength = 2
+prior = [0.7, 0.7, 0.8, 0.9]

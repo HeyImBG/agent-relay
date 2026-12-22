@@ -1,0 +1,99 @@
+# agent-relay
+
+Hand one task and a shell check to a worker CLI. If the check fails, the next
+attempt gets the files, failed checks and previous reports. This is useful
+when a quota runs out halfway through an edit or a worker claims success
+before the tests pass. You supply the plan and decide what counts as done.
+
+## Try it offline
+
+Linux, Python 3.11+ and a POSIX shell. Git is needed for change summaries and
+isolated worktrees. No Python dependencies or AI account are needed for the demo.
+
+```sh
+./demo.sh
+python3 -m unittest discover -v
+```
+
+One run of the demo (the task ID changes on each run):
+
+```text
+Task 8cb9d1c9a102
+Trying draft (writer, medium)
+quota (1/2 steps)
+Trying finish (editor, medium)
+passed (2/2 steps)
+A small example
+Two workers finished one page.
+```
+
+The first script writes a title and exits with a quota signal. The second
+reads the handover and finishes the same file. The temporary directory and
+demo history are removed on exit.
+
+## Use your own workers
+
+From this checkout, set `export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"`.
+Copy [examples/relay.toml](examples/relay.toml) to your project, replace the
+illustrative commands and models, then run from that project:
+
+```sh
+python3 -m relay run 'Handle an empty CSV in reader.py' \
+  --verify 'python3 -m unittest discover' \
+  --step 'empty input::python3 -m unittest tests.test_reader.EmptyInput' \
+  --category parsing --difficulty 2 --worktree
+```
+
+A worker receives the prompt on stdin in the task directory. The command
+is an argument array with optional `{model}` and `{effort}` replacements.
+Adapt other interfaces with a wrapper. Exit 75 signals exhausted quota.
+A nonzero exit with a recognized quota message also triggers handover.
+Exit 127 indicates a missing command. Other ordinary exits are judged by
+the checks, including when a worker reports failure after applying a fix.
+
+Save the printed ID. For example, with the ID from your run in `id`:
+
+```sh
+python3 -m relay resume "$id"          # after interruption or quota reset
+git diff HEAD...relay/"$id"            # after a successful isolated run
+python3 -m relay review "$id" pass     # or fail, or invalid
+```
+
+## Decisions and limits
+
+- Difficulty (1 to 4, default 2) selects an effort and starting success
+  estimate. Each result updates the estimate for that worker and model.
+  Similar tasks and recent attempts carry more weight. A failed review
+  reverses a verified success. The last review wins. Invalid tasks and
+  availability failures carry no weight.
+- The verification command and every named step must exit zero. Progress
+  earns one retry. Without steps the worker gets one retry by default.
+  A timeout doubles the worker budget on retry. Failure moves to a strictly
+  stronger worker. Quota exhaustion skips the provider for this invocation.
+- Quota probes are optional. A command in `[quota]` runs from the config
+  directory and prints a percentage remaining. The `"codex"` adapter queries
+  the installed CLI's app server for its five-hour and weekly windows.
+  This interface can change. A missing command, stale or malformed reading,
+  or ten-second timeout means unknown. Unknown providers stay eligible.
+  Below 3% a provider sits out. Low balances reduce priority, particularly
+  for harder tasks. Estimates cannot reserve capacity or predict a reset.
+- Exit 0 means verified, 2 a usage or setup error, 3 no stronger worker
+  left, 4 paused for availability. Resume uses the original directory and
+  config path. A process guard kills the group on timeout or controller
+  death. A killed attempt may run again. Commands must tolerate partial
+  work. Processes that detach into another session can survive.
+- `--worktree` starts at committed HEAD. On success relay stages all
+  nonignored changes, commits them and leaves a review branch. Unfinished
+  trees stay under the state directory for inspection. Without this flag,
+  workers edit the current checkout directly.
+
+## Safety
+
+Workers, probes, Git hooks and shell checks run with **your permissions**.
+Use trusted configuration and disposable environments. A worktree shares
+Git history and does not sandbox commands. Review the diff and the checks
+before merging. Output and filenames may appear in later prompts sent to
+other providers. Keep secrets out of tasks, files and logs. Private task
+snapshots in `~/.local/state/agent-relay` (override with `RELAY_HOME`)
+contain prompts, commands, paths and output excerpts. Keep this directory
+outside your project and delete old snapshots when no longer needed.

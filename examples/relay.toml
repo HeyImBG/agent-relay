@@ -1,0 +1,26 @@
+# Replace these illustrative CLI and model names with your own.
+# Each command receives the prompt on stdin. The four values correspond to
+# difficulty 1 through 4. Priors are starting guesses, not measurements.
+[[workers]]
+name = "quick"
+provider = "first"
+model = "small"
+command = ["first-cli", "--model", "{model}", "--effort", "{effort}"]
+efforts = ["low", "medium", "high", "high"]
+strength = 1
+prior = [0.9, 0.8, 0.5, 0.3]
+
+[[workers]]
+name = "careful"
+provider = "second"
+model = "large"
+command = ["second-cli", "run", "--model", "{model}", "--level", "{effort}"]
+efforts = ["medium", "medium", "high", "high"]
+strength = 2
+prior = [0.7, 0.7, 0.8, 0.9]
+
+# Optional. Each key matches a provider. The program prints a remaining
+# percentage. For a Codex provider, the built-in adapter value is "codex".
+# [quota]
+# first = ["my-quota-command", "--percent-left"]
+# second = "codex"
