@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Offline Antigravity stand-in for the real example."""
+
+from pathlib import Path
+import sys
+
+
+# The wrapper must pass the prompt as the value of --print, not on stdin.
+prompt = sys.argv[sys.argv.index("--print") + 1]
+if "Verify with:" not in prompt:
+    print("offline Antigravity got no prompt", file=sys.stderr)
+    raise SystemExit(1)
+path = Path("reader.py")
+text = path.read_text()
+old = 'encoding="utf-8"'
+if old not in text:
+    print("offline Antigravity could not find the CSV encoding", file=sys.stderr)
+    raise SystemExit(1)
+path.write_text(text.replace(old, 'encoding="utf-8-sig"'))
+print("offline Antigravity fixed the CSV header encoding")

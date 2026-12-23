@@ -1,0 +1,23 @@
+# The relay sends each task prompt on stdin. Model names change: check yours with
+# the model picker in Codex and with "agy models".
+[[workers]]
+name = "codex"
+provider = "codex"
+model = "gpt-6.2-sol"
+command = ["codex", "exec", "--sandbox", "workspace-write", "--model", "{model}", "--effort", "{effort}"]
+efforts = ["low", "medium", "high", "high"]
+strength = 1
+prior = [0.9, 0.9, 0.8, 0.7]
+
+[[workers]]
+name = "antigravity"
+provider = "antigravity"
+model = "gemini-4-neon"
+# agy model names end in the effort level.
+command = ["./agy-worker.sh", "{model}-{effort}"]
+efforts = ["low", "medium", "high", "high"]
+strength = 2
+prior = [0.7, 0.7, 0.8, 0.9]
+
+# To make Antigravity go first, raise its prior for the chosen difficulty and
+# lower Codex's prior at that same position.

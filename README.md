@@ -35,7 +35,9 @@ demo history are removed on exit.
 
 From this checkout, set `export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"`.
 Copy [examples/relay.toml](examples/relay.toml) to your project, replace the
-illustrative commands and models, then run from that project:
+illustrative commands and models, then run from that project. For a complete
+configuration using installed Codex and Antigravity CLIs, see the [real
+example](examples/real/relay.toml) and its [runner](examples/real/run.sh):
 
 ```sh
 python3 -m relay run 'Handle an empty CSV in reader.py' \
@@ -58,6 +60,30 @@ python3 -m relay resume "$id"          # after interruption or quota reset
 git diff HEAD...relay/"$id"            # after a successful isolated run
 python3 -m relay review "$id" pass     # or fail, or invalid
 ```
+
+## A real run
+
+The real example fixes a small CSV reader bug with OpenAI Codex and Google's
+Antigravity CLI (`agy`). Both CLIs must be installed and signed in. A real run
+uses your agent quota, so keep the task small and review the diff and checks.
+
+```sh
+./examples/real/run.sh            # --dry-run uses offline stand-ins instead
+```
+
+Output of one real run on 24 December 2026, without the test details:
+
+```text
+Trying codex (gpt-6.2-sol, medium)
+passed (1/1 steps)
+Diff after the worker
+-    with open(path, newline="", encoding="utf-8") as source:
++    with open(path, newline="", encoding="utf-8-sig") as source:
+```
+
+Antigravity (`gemini-4-neon`, medium) made the same change when it went first.
+This task is small enough for one attempt, so neither run shows a handover.
+The offline demo above does.
 
 ## Decisions and limits
 

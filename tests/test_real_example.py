@@ -1,0 +1,57 @@
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import tomllib
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REAL = ROOT / "examples" / "real"
+
+
+class RealExample(unittest.TestCase):
+    def test_dry_run_is_offline_and_passes(self):
+        environment = dict(os.environ, PYTHONPATH=str(ROOT))
+        result = subprocess.run(
+            ["bash", str(REAL / "run.sh"), "--dry-run"],
+            cwd=ROOT,
+            env=environment,
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("FAILED", output)
+        self.assertIn("Diff after the worker", output)
+        self.assertIn('encoding="utf-8-sig"', output)
+        self.assertIn("OK", output)
+
+    def test_worker_commands_have_safe_flags(self):
+        config = tomllib.loads((REAL / "relay.toml").read_text())
+        commands = [worker["command"] for worker in config["workers"]]
+        for command in commands:
+            self.assertFalse(any("dangerously" in argument.lower() for argument in command))
+            self.assertFalse(any(argument == "--yolo" for argument in command))
+        codex = commands[0]
+        self.assertIn("codex", codex)
+        self.assertIn("exec", codex)
+        self.assertEqual(codex[codex.index("--sandbox") + 1], "workspace-write")
+
+    def test_antigravity_wrapper_passes_the_prompt(self):
+        config = (REAL / "relay.toml").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            only_agy = Path(directory) / "relay.toml"
+            only_agy.write_text("[[workers]]" + config.split("[[workers]]")[2])
+            result = subprocess.run(
+                ["bash", str(REAL / "run.sh"), "--dry-run"],
+                cwd=ROOT,
+                env=dict(os.environ, RELAY_CONFIG=str(only_agy)),
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("Trying antigravity (gemini-4-neon, medium)", output)
