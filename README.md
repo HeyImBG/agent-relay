@@ -97,3 +97,7 @@ other providers. Keep secrets out of tasks, files and logs. Private task
 snapshots in `~/.local/state/agent-relay` (override with `RELAY_HOME`)
 contain prompts, commands, paths and output excerpts. Keep this directory
 outside your project and delete old snapshots when no longer needed.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
