@@ -10,6 +10,8 @@ model, effort = sys.argv[1:]
 with Path("calls").open("a") as log:
     print(model, effort, file=log)
 Path("prompt").write_text(prompt)
+if model == "verbose":
+    print("x" * 8000000, "last line")
 if model == "killed":
     Path("done").write_text("partial")
     os.kill(os.getpid(), 9)

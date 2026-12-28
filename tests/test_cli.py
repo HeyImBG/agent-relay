@@ -1,5 +1,6 @@
 import json
 import os
+import select
 from pathlib import Path
 import subprocess
 import sys
@@ -127,14 +128,19 @@ for line in sys.stdin:
 
     def test_worktree_keeps_main_clean(self):
         def git(*args):
-            return subprocess.check_output(["git", *args], cwd=self.cwd, text=True).strip()
+            return subprocess.check_output(["git", *args], cwd=self.cwd, text=True, timeout=5).strip()
         git("init", "-q", "-b", "main")
         git("config", "user.name", "Test")
         git("config", "user.email", "test.invalid")
         git("commit", "-qm", "Start", "--allow-empty")
+        (self.cwd / "local").write_text("unfinished")
+        git("add", "local")
+        (self.cwd / "local").write_text("newer")
+        original = git("status", "--porcelain")
         self.workers("limited", "good")
         task = self.start("--worktree")
-        self.assertEqual(git("status", "--porcelain"), "")
+        self.assertEqual(git("status", "--porcelain"), original)
+        self.assertEqual((self.cwd / "local").read_text(), "newer")
         self.assertIn("title", git("show", task["branch"] + ":prompt"))
         self.assertFalse(Path(task["cwd"]).exists())
 
@@ -163,6 +169,7 @@ for line in sys.stdin:
                                 stdout=subprocess.PIPE, text=True)
         with proc:
             try:
+                self.assertTrue(select.select([proc.stdout], [], [], 5)[0])
                 task_id = proc.stdout.readline().split()[1]
                 for _ in range(200):
                     if (self.cwd / "child").exists():
@@ -213,3 +220,33 @@ good = ["sh", "-c", "printf 'oops%4000d' 0"]""")
                 self.command("resume", path.stem, expected=2)
                 self.assertEqual(path.read_text(), contents)
             path.unlink()
+
+    def test_hanging_check_and_large_output(self):
+        self.workers("verbose")
+        task = self.start("--check-timeout", "1", "--step", "pending::false",
+                          verify="sleep 30", expected=3)
+        row = task["attempts"][0]
+        self.assertEqual(row["check"], "check timed out")
+        self.assertTrue(row["output"].endswith("last line"))
+        self.assertLess(len(row["output"]), 3100)
+
+    def test_shared_home_in_two_non_git_directories(self):
+        self.workers("good")
+        self.home = self.root / "shared state é"
+        self.env["RELAY_HOME"] = str(self.home)
+        other = self.root / "another project λ"
+        other.mkdir()
+        args = [*CLI, "run", "Finish", "--config", str(self.config), "--verify", "test -f done"]
+        with subprocess.Popen(args, cwd=other, env=self.env, stdout=subprocess.PIPE,
+                              text=True) as concurrent:
+            try:
+                first = self.start()
+                output, _ = concurrent.communicate(timeout=10)
+            finally:
+                if concurrent.poll() is None:
+                    concurrent.kill()
+        second = self.snapshot(output.split()[1])
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(second["status"], "passed")
+        self.assertEqual(second["cwd"], str(other))
+        self.command(*args[3:], "--worktree", expected=2)
