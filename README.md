@@ -80,6 +80,22 @@ the last saved state, so an interrupted task may still say `running`.
 Resume refuses a second controller for the same task. History views skip
 unreadable snapshots with a warning and leave them on disk.
 
+## Compare results
+
+```sh
+python3 -m relay report
+python3 -m relay report --html > results.html
+```
+
+Open the dark HTML page offline. It has no scripts or external resources.
+Both formats use completed tasks and the latest review. An invalid review
+removes the task. A failed review counts as a failure. Category and
+difficulty count each task once, even after a handover. Each worker
+(name, provider, model) gets one result per task it tried, based on its
+last attempt excluding quota and unavailable exits. Several workers can
+therefore appear for the same task. A dash hides rates below three tasks.
+These are raw outcomes from different assignments, not a controlled comparison.
+
 ## A real run
 
 The real example fixes a small CSV reader bug with OpenAI Codex and Google's

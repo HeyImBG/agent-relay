@@ -5,7 +5,7 @@ import secrets
 import subprocess
 import sys
 
-from . import display, engine, selection, state, workspace
+from . import display, engine, report, selection, state, workspace
 
 
 def positive(value):
@@ -36,6 +36,7 @@ def arguments():
     run.add_argument("--check-timeout", type=positive, default=120)
     run.add_argument("--worktree", action="store_true")
     commands.add_parser("list")
+    commands.add_parser("report").add_argument("--html", action="store_true")
     commands.add_parser("show").add_argument("id")
     commands.add_parser("resume").add_argument("id")
     review = commands.add_parser("review")
@@ -46,6 +47,8 @@ def arguments():
 
 def main():
     args = arguments()
+    if args.action == "report":
+        return report.report(args.html)
     if args.action == "list":
         return display.listing()
     if args.action == "show":

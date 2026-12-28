@@ -33,3 +33,32 @@ class History(CliCase):
         self.assertIn("No tasks", self.command("list"))
         self.command("show", "../invalid", expected=2)
         self.command("show", "0123456789ab", expected=2)
+
+    def test_report_counts_tasks_and_reviews_without_inflating_retries(self):
+        self.assertIn("No completed tasks", self.command("report"))
+        self.workers("limited", "stuck", "good")
+        first = self.start("--category", "csv")
+        self.assertEqual(len(first["attempts"]), 4)
+        self.workers("good")
+        self.command("review", first["id"], "fail")
+        self.start("--category", "csv")
+        small = self.command("report")
+        self.assertNotIn("%", small)
+        self.assertNotIn("limited", small)
+        self.assertIn("stuck (stuck/stuck) 1 0 1 -", " ".join(small.split()))
+        third = self.start("--category", "csv")
+        full = " ".join(self.command("report").split())
+        for label in ("good (good/good)", "csv", "2"):
+            self.assertIn(label + " 3 2 1 66.7%", full)
+        self.command("review", third["id"], "invalid")
+        self.assertEqual(self.command("report"), small)
+
+    def test_html_report_is_standalone_and_escapes_labels(self):
+        self.workers("good")
+        self.start("--category", "<script>alert(1)</script>")
+        page = self.command("report", "--html")
+        self.assertIn("&lt;script&gt;", page)
+        self.assertEqual(page.count("<table>"), 3)
+        self.assertIn("color-scheme:dark", page)
+        for token in ("<script", "src=", "href=", "url(", "@import", "%</td>"):
+            self.assertNotIn(token, page)
