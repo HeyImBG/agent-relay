@@ -19,7 +19,7 @@ def read_config(path):
         if not isinstance(worker, dict):
             raise ValueError("each worker must be a table")
         for key in ("name", "provider", "model"):
-            if not isinstance(worker.get(key), str) or not worker[key]:
+            if not isinstance(worker.get(key), str) or not worker[key].strip() or "\0" in worker[key]:
                 raise ValueError(f"worker needs a {key}")
         if worker["name"] in names:
             raise ValueError("worker names must be unique")
@@ -41,7 +41,7 @@ def read_config(path):
 
 
 def argv(value):
-    return isinstance(value, list) and bool(value) and all(isinstance(s, str) and s for s in value)
+    return isinstance(value, list) and bool(value) and all(isinstance(s, str) and s and "\0" not in s for s in value)
 
 
 def quota(task, probe):

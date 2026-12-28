@@ -189,3 +189,15 @@ for line in sys.stdin:
         self.workers("good", probes="""[quota]
 good = ["sh", "-c", "printf 'oops%4000d' 0"]""")
         self.start()
+
+    def test_malformed_worker_settings_fail_before_setup(self):
+        for setting in ('name = "   "', 'command = ["bad\\u0000arg"]', '', 'model = 42'):
+            with self.subTest(setting=setting):
+                self.workers("good")
+                config = self.config.read_text()
+                key = setting.partition(" ")[0] or "provider"
+                line = next(s for s in config.splitlines() if s.startswith(key + " ="))
+                self.config.write_text(config.replace(line, setting))
+                self.command("run", "Finish", "--config", str(self.config),
+                             "--verify", "true", expected=2)
+                self.assertFalse(self.home.exists())
