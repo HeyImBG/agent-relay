@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -14,10 +15,14 @@ def directory():
     return root.resolve()
 
 
-@contextmanager
-def locked(task_id):
+def check_id(task_id):
     if not re.fullmatch("[0-9a-f]{12}", task_id):
         raise ValueError("invalid task ID")
+
+
+@contextmanager
+def locked(task_id):
+    check_id(task_id)
     with (directory() / (task_id + ".lock")).open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -28,6 +33,7 @@ def locked(task_id):
 
 def save(task):
     path = directory() / (task["id"] + ".json")
+    task["updated"] = time.time()
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(task, indent=2) + "\n")
     tmp.replace(path)
@@ -63,10 +69,20 @@ def validate(task, task_id):
 
 
 def load(task_id):
+    check_id(task_id)
     path = directory() / (task_id + ".json")
     try:
         task = json.loads(path.read_text())
         validate(task, task_id)
+        if "updated" not in task:
+            task["updated"] = path.stat().st_mtime
+        for stamp in [task["updated"], *(row["at"] for row in task["attempts"])]:
+            if not 0 <= stamp < 253402300800:
+                raise ValueError
+        progress = task.get("progress", {})
+        if not isinstance(progress, dict) or any(
+                type(row["passed"]) is not bool for row in progress.values()):
+            raise ValueError
     except (ValueError, KeyError, TypeError) as error:
         raise ValueError(f"invalid task snapshot: {path.name}") from error
     return task

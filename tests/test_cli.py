@@ -13,7 +13,7 @@ FAKE = str(ROOT / "tests" / "fake.py")
 CLI = [sys.executable, "-m", "relay"]
 
 
-class Flow(unittest.TestCase):
+class CliCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -56,6 +56,8 @@ prior = [0.8, {0.8 - index * 0.05}, 0.5, 0.5]
     def calls(self):
         return (self.cwd / "calls").read_text().splitlines()
 
+
+class Flow(CliCase):
     def test_bad_config_does_not_start_a_worker(self):
         self.config.write_text("workers = [1]")
         self.command("run", "Finish", "--config", str(self.config), "--verify", "true", expected=2)

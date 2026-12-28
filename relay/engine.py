@@ -51,6 +51,7 @@ def attempt(task, worker, retry):
     if retry and task["attempts"][-1]["result"] == "timeout":
         seconds *= 2
     print(f"Trying {worker['name']} ({worker['model']}, {effort})", flush=True)
+    task["current_worker"] = worker["name"]
     code, output = process.run(task, command, seconds, handover(task))
     task["interrupted"] = False
     ok, detail = check(task, task["verify"])
@@ -70,6 +71,7 @@ def attempt(task, worker, retry):
         result = "passed"
     else:
         result = "failed"
+    task.pop("current_worker")
     record = {key: worker[key] for key in ("name", "provider", "model", "strength")}
     task["attempts"].append(dict(record, effort=effort, at=time.time(), result=result,
                                  code=code, output=output, check=detail, before=before, after=count))
@@ -79,6 +81,7 @@ def attempt(task, worker, retry):
 
 def execute(task):
     process.recover(task)
+    task.pop("current_worker", None)
     if task["status"] == "verified":
         return workspace.finish(task)
     if task["status"] not in ("new", "running", "paused"):

@@ -62,6 +62,24 @@ git diff HEAD...relay/"$id"            # after a successful isolated run
 python3 -m relay review "$id" pass     # or fail, or invalid
 ```
 
+## Find and inspect tasks
+
+`python3 -m relay list` shows unfinished and finished tasks, newest update
+first. Here is a run against an older snapshot, which uses the file's
+modification time for the update time.
+
+```text
+ID            Updated (UTC)        Status     Steps  Attempts  Worker  Task
+c6590785af1f  2026-12-28 23:57:27  passed     1/1           2  finish  Write a page
+```
+
+`python3 -m relay show "$id"` adds step results, attempt times (UTC), models,
+failed check excerpts and the review verdict. A dash means no named steps
+or no worker yet. The worker is the current or most recent one. Status is
+the last saved state, so an interrupted task may still say `running`.
+Resume refuses a second controller for the same task. History views skip
+unreadable snapshots with a warning and leave them on disk.
+
 ## A real run
 
 The real example fixes a small CSV reader bug with OpenAI Codex and Google's

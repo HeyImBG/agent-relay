@@ -5,7 +5,7 @@ import secrets
 import subprocess
 import sys
 
-from . import engine, selection, state, workspace
+from . import display, engine, selection, state, workspace
 
 
 def positive(value):
@@ -35,6 +35,8 @@ def arguments():
     run.add_argument("--timeout", type=positive, default=1500)
     run.add_argument("--check-timeout", type=positive, default=120)
     run.add_argument("--worktree", action="store_true")
+    commands.add_parser("list")
+    commands.add_parser("show").add_argument("id")
     commands.add_parser("resume").add_argument("id")
     review = commands.add_parser("review")
     review.add_argument("id")
@@ -44,6 +46,10 @@ def arguments():
 
 def main():
     args = arguments()
+    if args.action == "list":
+        return display.listing()
+    if args.action == "show":
+        return display.show(state.load(args.id))
     if args.action == "run":
         if not args.text.strip() or not args.verify.strip():
             raise ValueError("task and verification command cannot be empty")
