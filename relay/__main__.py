@@ -5,7 +5,7 @@ import secrets
 import subprocess
 import sys
 
-from . import display, engine, report, selection, state, workspace
+from . import display, engine, protect, report, selection, state, workspace
 
 
 def positive(value):
@@ -34,6 +34,7 @@ def arguments():
     run.add_argument("--category", default="general")
     run.add_argument("--timeout", type=positive, default=1500)
     run.add_argument("--check-timeout", type=positive, default=120)
+    run.add_argument("--protect", action="append", default=[], metavar="PATH")
     run.add_argument("--worktree", action="store_true")
     commands.add_parser("list")
     commands.add_parser("report").add_argument("--html", action="store_true")
@@ -58,13 +59,16 @@ def main():
             raise ValueError("task and verification command cannot be empty")
         if len(dict(args.steps)) != len(args.steps):
             raise ValueError("step names must be unique")
-        selection.read_config(args.config)
+        config = selection.read_config(args.config)
+        args.protect = protect.paths(config.get("protect", [])) + protect.paths(args.protect)
         args.id = secrets.token_hex(6)
     with state.locked(args.id):
         if args.action == "run":
             task = dict(vars(args), config=str(args.config.resolve()), cwd=os.getcwd(),
                         status="new", attempts=[], floor=0)
             workspace.prepare(task, args.worktree)
+            if task["protect"]:
+                task["baseline"] = protect.snapshot(task)
             state.save(task)
         else:
             task = state.load(args.id)

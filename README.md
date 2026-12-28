@@ -96,6 +96,24 @@ last attempt excluding quota and unavailable exits. Several workers can
 therefore appear for the same task. A dash hides rates below three tasks.
 These are raw outcomes from different assignments, not a controlled comparison.
 
+## Detect changes to checks
+
+Set `protect = ["tests/test_reader.py"]` at the top of the TOML file, before
+any tables. Each `--protect PATH` on `run` adds a path. Use literal files or
+directories relative to the task directory. No globs, symlinks or special
+files. Directories include **all** descendants, even ignored files. For Python
+tests, protect individual source files or disable bytecode writes with
+`PYTHONDONTWRITEBYTECODE=1` to avoid cache changes.
+
+Relay saves contents as hashes and records file modes before the first
+check. It compares against that same baseline on resume, after workers and
+after checks. Adding, deleting or changing a protected path stops the task
+(exit 3) and identifies the path. Relay skips verification if it detects a
+change after a worker. It leaves edits for inspection. Fix the files and
+start a new task. This also catches changes by checks or other processes.
+It cannot catch edits undone between comparisons or prevent a worker with
+your permissions from changing state.
+
 ## A real run
 
 The real example fixes a small CSV reader bug with OpenAI Codex and Google's
@@ -139,7 +157,7 @@ The offline demo above does.
   Below 3% a provider sits out. Low balances reduce priority, particularly
   for harder tasks. Estimates cannot reserve capacity or predict a reset.
 - Exit 0 means verified, 2 a usage or setup error, 3 no stronger worker
-  left, 4 paused for availability. Resume uses the original directory and
+  left or a protected path changed, 4 paused for availability. Resume uses the original directory and
   config path. A process guard kills the group on timeout or controller
   death. A killed attempt may run again. Commands must tolerate partial
   work. Processes that detach into another session can survive.

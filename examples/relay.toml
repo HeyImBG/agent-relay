@@ -1,3 +1,4 @@
+# Optional, before any tables: protect = ["tests/test_reader.py"]
 # Replace these illustrative CLI and model names with your own.
 # Each command receives the prompt on stdin. The four values correspond to
 # difficulty 1 through 4. Priors are starting guesses, not measurements.

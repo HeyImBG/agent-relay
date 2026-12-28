@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import time
 
-from . import process, selection, state, workspace
+from . import process, protect, selection, state, workspace
 
 QUOTA_ERROR = re.compile(r"usage limit|quota exceeded|rate limit reached", re.I)
 
@@ -28,6 +28,8 @@ def passed(results):
 def handover(task):
     parts = [task["text"], "Verify with: " + task["verify"],
              "Keep working changes. Do not weaken the checks. Report what you changed."]
+    if task.get("protect"):
+        parts.append("Do not change these paths: " + ", ".join(task["protect"]))
     if task.get("interrupted"):
         parts.append("The previous run was interrupted. Inspect partial work before continuing.")
     for name, command in task["steps"]:
@@ -54,12 +56,17 @@ def attempt(task, worker, retry):
     task["current_worker"] = worker["name"]
     code, output = process.run(task, command, seconds, handover(task))
     task["interrupted"] = False
-    ok, detail = check(task, task["verify"])
     before = passed(task["progress"])
-    task["progress"] = steps(task)
+    violation = protect.changed(task)
+    if not violation:
+        ok, detail = check(task, task["verify"])
+        task["progress"] = steps(task)
+        violation = protect.changed(task)
     count = passed(task["progress"])
     total = len(task["steps"])
-    if code is not None and code < 0:
+    if violation:
+        result, detail = "protected", violation
+    elif code is not None and code < 0:
         result = "killed"
     elif code == 127:
         result = "unavailable"
@@ -79,9 +86,19 @@ def attempt(task, worker, retry):
     return result, count > before or not total
 
 
+def stop_protected(task, reason):
+    task.update(status="failed", reason=reason)
+    state.save(task)
+    print(reason)
+    return 3
+
+
 def execute(task):
     process.recover(task)
     task.pop("current_worker", None)
+    if task["status"] in ("new", "running", "paused", "verified") and Path(task["cwd"]).exists():
+        if reason := protect.changed(task):
+            return stop_protected(task, reason)
     if task["status"] == "verified":
         return workspace.finish(task)
     if task["status"] not in ("new", "running", "paused"):
@@ -91,10 +108,14 @@ def execute(task):
     task["status"] = "running"
     state.save(task)
     task["progress"] = steps(task)
+    if reason := protect.changed(task):
+        return stop_protected(task, reason)
     blocked = set()
     while worker := selection.choose(task, config, blocked):
         for retry in (False, True):
             result, progress = attempt(task, worker, retry)
+            if result == "protected":
+                return stop_protected(task, task["attempts"][-1]["check"])
             if result == "passed":
                 task["status"] = "verified"
                 state.save(task)

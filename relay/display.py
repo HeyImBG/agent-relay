@@ -40,6 +40,8 @@ def show(task):
     print(f"Directory: {task['cwd']}")
     if task.get("branch"):
         print("Branch:", task["branch"])
+    if task.get("reason"):
+        print(task["reason"])
     if task.get("review"):
         print("Review:", task["review"])
     print("Steps:", progress(task))
@@ -50,5 +52,5 @@ def show(task):
     print("Attempts:", len(task["attempts"]))
     for row in task["attempts"]:
         print(f"  {timestamp(row['at'])} UTC  {row['name']} ({row['model']})  {row['result']}")
-        if row["check"] and row["result"] != "passed":
+        if row["check"] and row["result"] not in ("passed", "protected"):
             print(row["check"][-400:])

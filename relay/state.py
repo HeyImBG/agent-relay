@@ -62,6 +62,8 @@ def validate(task, task_id):
             raise ValueError
         if not isinstance(row["at"], (int, float)):
             raise ValueError
+    if task.get("protect") and not isinstance(task.get("baseline"), dict):
+        raise ValueError
     if "group" in task:
         group = task["group"]
         if type(group["pid"]) is not int or group["pid"] <= 0 or "identity" not in group:
