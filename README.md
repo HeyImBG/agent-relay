@@ -40,9 +40,9 @@ configuration using installed Codex and Antigravity CLIs, see the [real
 example](examples/real/relay.toml) and its [runner](examples/real/run.sh):
 
 ```sh
-python3 -m relay run 'Handle an empty CSV in reader.py' \
+python3 -m relay run 'Read UTF-8 CSV headers with a BOM in reader.py' \
   --verify 'python3 -m unittest discover' \
-  --step 'empty input::python3 -m unittest tests.test_reader.EmptyInput' \
+  --step 'BOM header::python3 -m unittest tests.test_reader.CsvReaderTests.test_bom_header' \
   --category parsing --difficulty 2 --worktree
 ```
 

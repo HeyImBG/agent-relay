@@ -55,3 +55,10 @@ class RealExample(unittest.TestCase):
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0, output)
         self.assertIn("Trying antigravity (gemini-4-neon, medium)", output)
+
+    def test_readme_uses_a_real_csv_step(self):
+        readme = (ROOT / "README.md").read_text()
+        step = readme.split("--step '", 1)[1].split("'", 1)[0].split("::")[1]
+        result = subprocess.run(step.split(), cwd=REAL / "project", capture_output=True,
+                                text=True, timeout=5)
+        self.assertIn("FAIL: test_bom_header", result.stderr)
