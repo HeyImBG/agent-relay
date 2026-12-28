@@ -61,5 +61,7 @@ def run(task, argv, seconds, prompt="", cwd=None):
             os.close(write_fd)
             task.pop("group", None)
             state.save(task)
-        output.seek(max(0, output.tell() - 3000))
-        return code, output.read().decode(errors="replace").strip()
+        # Mark truncated output so a numeric tail cannot pass as a quota reading.
+        offset = output.seek(max(0, output.tell() - 3000))
+        text = output.read().decode(errors="replace").strip()
+        return code, "..." + text if offset else text

@@ -184,3 +184,8 @@ for line in sys.stdin:
         task = self.start("--step", "check::true")
         self.assertEqual(self.calls(), ["killed medium", "good medium"])
         self.assertEqual(task["attempts"][0]["result"], "killed")
+
+    def test_oversized_probe_is_unknown_even_with_numeric_tail(self):
+        self.workers("good", probes="""[quota]
+good = ["sh", "-c", "printf 'oops%4000d' 0"]""")
+        self.start()
