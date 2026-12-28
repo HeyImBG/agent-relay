@@ -58,7 +58,9 @@ def attempt(task, worker, retry):
     task["progress"] = steps(task)
     count = passed(task["progress"])
     total = len(task["steps"])
-    if code == 127:
+    if code is not None and code < 0:
+        result = "killed"
+    elif code == 127:
         result = "unavailable"
     elif code == 75 or (code and QUOTA_ERROR.search(output)):
         result = "quota"

@@ -178,3 +178,9 @@ for line in sys.stdin:
         self.assertIn("interrupted", (self.cwd / "prompt").read_text())
         self.assertEqual(self.snapshot(task_id)["status"], "passed")
         self.command("resume", task_id, expected=2)
+
+    def test_worker_killed_mid_edit_cannot_pass_a_weak_check(self):
+        self.workers("killed", "good")
+        task = self.start("--step", "check::true")
+        self.assertEqual(self.calls(), ["killed medium", "good medium"])
+        self.assertEqual(task["attempts"][0]["result"], "killed")

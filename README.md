@@ -50,7 +50,8 @@ A worker receives the prompt on stdin in the task directory. The command
 is an argument array with optional `{model}` and `{effort}` replacements.
 Adapt other interfaces with a wrapper. Exit 75 signals exhausted quota.
 A nonzero exit with a recognized quota message also triggers handover.
-Exit 127 indicates a missing command. Other ordinary exits are judged by
+Exit 127 indicates a missing command. A worker killed by a signal fails the attempt.
+Other ordinary exits are judged by
 the checks, including when a worker reports failure after applying a fix.
 
 Save the printed ID. For example, with the ID from your run in `id`:

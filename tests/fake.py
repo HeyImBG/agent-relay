@@ -1,4 +1,5 @@
 """Small executable worker used by the CLI tests."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,9 @@ model, effort = sys.argv[1:]
 with Path("calls").open("a") as log:
     print(model, effort, file=log)
 Path("prompt").write_text(prompt)
+if model == "killed":
+    Path("done").write_text("partial")
+    os.kill(os.getpid(), 9)
 if model == "stuck":
     print("Done!")
 elif model == "partial":
