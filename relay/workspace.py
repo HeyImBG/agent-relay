@@ -6,7 +6,7 @@ from . import protect, state
 
 
 def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True,
+    return subprocess.run(["git", *args], cwd=cwd, check=True, text=True, timeout=120,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.strip()
 
 

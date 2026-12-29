@@ -65,3 +65,9 @@ class Selection(unittest.TestCase):
         for key, value in [("usedPercent", 101), ("windowDurationMins", 1), ("resetsAt", 0)]:
             limits["primary"] = dict(window(300, 10), **{key: value})
             self.assertIsNone(codex_quota.remaining(dict(rateLimits=limits)))
+
+    def test_git_commands_have_a_deadline(self):
+        from relay import workspace
+        with patch.object(workspace.subprocess, "run") as run:
+            workspace.git(".", "status")
+        self.assertGreater(run.call_args.kwargs.get("timeout", 0), 0)

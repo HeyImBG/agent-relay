@@ -258,3 +258,8 @@ good = ["sh", "-c", "printf 'oops%4000d' 0"]""")
         output = self.start()["attempts"][0]["output"]
         self.assertLess(len(output), 3100)
         self.assertTrue(output.endswith("end"))
+
+    def test_hanging_probe_times_out_and_worker_stays_eligible(self):
+        self.workers("good", probes='[quota]\ngood = ["sleep", "30"]')
+        self.start()
+        self.assertEqual(self.calls(), ["good medium"])

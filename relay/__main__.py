@@ -85,7 +85,7 @@ def main():
     os.umask(0o077)
     try:
         return dispatch()
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
         print("relay:", getattr(error, "stderr", None) or error, file=sys.stderr)
         return 2
 

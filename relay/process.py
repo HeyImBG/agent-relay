@@ -57,8 +57,8 @@ def run(task, argv, seconds, prompt="", cwd=None):
                 code = None
         finally:
             kill_group(proc.pid)
-            proc.wait()
             os.close(write_fd)
+            proc.wait(timeout=5)
             task.pop("group", None)
             state.save(task)
         # Mark truncated output so a numeric tail cannot pass as a quota reading.
