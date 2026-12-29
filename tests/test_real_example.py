@@ -62,3 +62,12 @@ class RealExample(unittest.TestCase):
         result = subprocess.run(step.split(), cwd=REAL / "project", capture_output=True,
                                 text=True, timeout=5)
         self.assertIn("FAIL: test_bom_header", result.stderr)
+
+    def test_copied_project_ignores_generated_bytecode(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as directory:
+            project = shutil.copytree(REAL / "project", Path(directory) / "project")
+            subprocess.run(["git", "init", "-q"], cwd=project, check=True, timeout=5)
+            result = subprocess.run(["git", "check-ignore", "tests/__pycache__/test.pyc"],
+                                    cwd=project, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 0)
