@@ -67,8 +67,6 @@ def dispatch():
             task = dict(vars(args), config=str(args.config.resolve()), cwd=os.getcwd(),
                         status="new", attempts=[], floor=0)
             workspace.prepare(task, args.worktree)
-            if task["protect"]:
-                task["baseline"] = protect.snapshot(task)
             state.save(task)
         else:
             task = state.load(args.id)

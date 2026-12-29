@@ -2,7 +2,7 @@
 from pathlib import Path
 import subprocess
 
-from . import state
+from . import protect, state
 
 
 def git(cwd, *args):
@@ -16,12 +16,20 @@ def prepare(task, isolated):
     except (OSError, subprocess.CalledProcessError):
         if isolated:
             raise ValueError("--worktree needs a Git repository with a commit") from None
-        return
     if isolated:
         branch = "relay/" + task["id"]
         path = state.directory() / "trees" / task["id"]
         git(task["cwd"], "worktree", "add", "-b", branch, str(path), task["base"])
         task.update(repo=task["cwd"], cwd=str(path), branch=branch)
+    if task.get("protect"):
+        try:
+            task["baseline"] = protect.snapshot(task)
+        except (ValueError, OSError):
+            # No worker has started. Only remove a clean tree and merged branch.
+            if isolated:
+                git(task["repo"], "worktree", "remove", task["cwd"])
+                git(task["repo"], "branch", "-d", task["branch"])
+            raise
 
 
 def changes(task):

@@ -42,3 +42,20 @@ class Protection(CliCase):
         task = self.start("--protect", "expected", verify="rm expected", expected=3)
         self.assertIn("expected", task["reason"])
         self.assertEqual(task["status"], "failed")
+
+    def test_bad_protected_path_leaves_no_untracked_worktree(self):
+        import subprocess
+
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.cwd, text=True, timeout=5)
+
+        self.workers("good")
+        git("init", "-q")
+        (self.cwd / "link").symlink_to("elsewhere")
+        git("add", "link")
+        git("-c", "user.name=Test", "-c", "user.email=test.invalid", "commit", "-qm", "Start")
+        before = git("worktree", "list", "--porcelain")
+        self.command("run", "Finish", "--config", str(self.config),
+                     "--verify", "true", "--protect", "link", "--worktree", expected=2)
+        self.assertEqual(git("worktree", "list", "--porcelain"), before)
+        self.assertEqual(git("branch", "--list", "relay/*"), "")
