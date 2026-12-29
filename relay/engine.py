@@ -59,19 +59,14 @@ def attempt(task, worker, retry):
     task["interrupted"] = False
     before = passed(task["progress"])
     violation = protect.changed(task)
-    unavailable = bool(PERMISSION_ERROR.search(output)) and not workspace.changes(task)
-    if not violation and not unavailable:
+    if not violation:
         ok, detail = check(task, task["verify"])
         task["progress"] = steps(task)
         violation = protect.changed(task)
-    elif unavailable:
-        ok, detail = False, "worker reported denied permissions and made no changes"
     count = passed(task["progress"])
     total = len(task["steps"])
     if violation:
         result, detail = "protected", violation
-    elif unavailable:
-        result = "unavailable"
     elif code is not None and code < 0:
         result = "killed"
     elif code == 127:
@@ -82,6 +77,8 @@ def attempt(task, worker, retry):
         result = "timeout"
     elif ok and count == total:
         result = "passed"
+    elif PERMISSION_ERROR.search(output) and count == before and not workspace.changes(task):
+        result, detail = "unavailable", "worker reported denied permissions and made no changes"
     else:
         result = "failed"
     task.pop("current_worker")

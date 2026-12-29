@@ -101,6 +101,12 @@ for line in sys.stdin:
         self.assertIn("permission", task["attempts"][0]["output"])
         self.assertEqual(task["status"], "passed")
 
+    def test_finished_work_passes_despite_permission_denial(self):
+        self.workers("denied-done", "good")
+        task = self.start()
+        self.assertEqual(self.calls(), ["denied-done medium"])
+        self.assertEqual(task["status"], "passed")
+
     def test_progress_earns_retry(self):
         self.workers("partial", "backup")
         self.start("--step", "title::test -f title", "--step", "body::test -f done")
