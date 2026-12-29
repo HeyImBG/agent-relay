@@ -15,6 +15,9 @@ isolated worktrees. No Python dependencies or AI account are needed for the demo
 python3 -m unittest discover -v
 ```
 
+The [test workflow](.github/workflows/tests.yml) runs the offline suite and
+checks the installed command on Linux with Python 3.11 through 3.15.
+
 One run of the demo (the task ID changes on each run):
 
 ```text
