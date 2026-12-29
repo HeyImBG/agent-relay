@@ -46,7 +46,7 @@ def arguments():
     return parser.parse_args()
 
 
-def main():
+def dispatch():
     args = arguments()
     if args.action == "report":
         return report.report(args.html)
@@ -83,10 +83,14 @@ def main():
         return engine.execute(task)
 
 
-if __name__ == "__main__":
+def main():
     os.umask(0o077)
     try:
-        sys.exit(main())
+        return dispatch()
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print("relay:", getattr(error, "stderr", None) or error, file=sys.stderr)
-        sys.exit(2)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

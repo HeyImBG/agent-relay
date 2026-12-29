@@ -18,7 +18,7 @@ python3 -m unittest discover -v
 One run of the demo (the task ID changes on each run):
 
 ```text
-Task 8cb9d1c9a102
+Task 308554412862
 Trying draft (writer, medium)
 quota (1/2 steps)
 Trying finish (editor, medium)
@@ -31,40 +31,68 @@ The first script writes a title and exits with a quota signal. The second
 reads the handover and finishes the same file. The temporary directory and
 demo history are removed on exit.
 
+## Install the CLI
+
+From the checkout, run `uv tool install .` or `pipx install .` and make
+sure the tool's bin directory is on your PATH. Both install the `relay`
+command. The package uses only the Python standard library at runtime.
+You can also run `python3 -m relay` from the checkout.
+
+Try the installed command with the bundled CSV project and **offline**
+stand-ins. Run this in a fresh shell from the checkout. The Git worktree
+starts at a commit, so include the project files and any worker scripts
+in that commit. The temporary directory stays around for inspection.
+
+```sh
+example=$(mktemp -d)
+cp -R examples/real/project "$example/project"
+cp examples/real/relay.toml examples/real/agy-worker.sh "$example/project/"
+export PATH="$PWD/tests:$PATH" RELAY_HOME="$example/state"
+cd "$example/project"
+git init -q
+git config user.name Example
+git config user.email example.invalid
+git add .
+git commit -qm "Initial CSV reader"
+relay run 'Read UTF-8 CSV headers with a BOM in reader.py' \
+  --verify 'python3 -m unittest discover' \
+  --step 'BOM header::python3 -m unittest tests.test_reader.CsvReaderTests.test_bom_header' \
+  --category parsing --difficulty 2 --protect tests/test_reader.py --worktree
+```
+
+Save the printed ID in `id`. After a successful isolated run, inspect the
+diff and record your review. Use `fail` for a bad fix or `invalid` to
+exclude an unsuitable task.
+
+```sh
+id=$(relay list | awk 'NR == 2 {print $1}')
+relay show "$id"
+git diff HEAD...relay/"$id"
+relay review "$id" pass
+```
+
+If interrupted or paused for quota, use `relay resume "$id"` before review.
+Keep the shell open to inspect the task and compare results below. Exit it
+when done so the stand-ins no longer shadow installed CLIs.
+
 ## Use your own workers
 
-From this checkout, set `export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"`.
 Copy [examples/relay.toml](examples/relay.toml) to your project, replace the
 illustrative commands and models, then run from that project. For a complete
 configuration using installed Codex and Antigravity CLIs, see the [real
-example](examples/real/relay.toml) and its [runner](examples/real/run.sh):
-
-```sh
-python3 -m relay run 'Read UTF-8 CSV headers with a BOM in reader.py' \
-  --verify 'python3 -m unittest discover' \
-  --step 'BOM header::python3 -m unittest tests.test_reader.CsvReaderTests.test_bom_header' \
-  --category parsing --difficulty 2 --worktree
-```
+example](examples/real/relay.toml) and its [runner](examples/real/run.sh).
 
 A worker receives the prompt on stdin in the task directory. The command
 is an argument array with optional `{model}` and `{effort}` replacements.
 Adapt other interfaces with a wrapper. Exit 75 signals exhausted quota.
 A nonzero exit with a recognized quota message also triggers handover.
 Exit 127 indicates a missing command. A worker killed by a signal fails the attempt.
-Other ordinary exits are judged by
-the checks, including when a worker reports failure after applying a fix.
-
-Save the printed ID. For example, with the ID from your run in `id`:
-
-```sh
-python3 -m relay resume "$id"          # after interruption or quota reset
-git diff HEAD...relay/"$id"            # after a successful isolated run
-python3 -m relay review "$id" pass     # or fail, or invalid
-```
+Checks decide other ordinary exits, including when a worker reports failure
+after applying a fix.
 
 ## Find and inspect tasks
 
-`python3 -m relay list` shows unfinished and finished tasks, newest update
+`relay list` shows unfinished and finished tasks, newest update
 first. Here is a run against an older snapshot, which uses the file's
 modification time for the update time.
 
@@ -73,7 +101,7 @@ ID            Updated (UTC)        Status     Steps  Attempts  Worker  Task
 c6590785af1f  2026-12-28 23:57:27  passed     1/1           2  finish  Write a page
 ```
 
-`python3 -m relay show "$id"` adds step results, attempt times (UTC), models,
+`relay show "$id"` adds step results, attempt times (UTC), models,
 failed check excerpts and the review verdict. A dash means no named steps
 or no worker yet. The worker is the current or most recent one. Status is
 the last saved state, so an interrupted task may still say `running`.
@@ -83,8 +111,8 @@ unreadable snapshots with a warning and leave them on disk.
 ## Compare results
 
 ```sh
-python3 -m relay report
-python3 -m relay report --html > results.html
+relay report
+relay report --html > results.html
 ```
 
 Open the dark HTML page offline. It has no scripts or external resources.
@@ -114,17 +142,17 @@ start a new task. This also catches changes by checks or other processes.
 It cannot catch edits undone between comparisons or prevent a worker with
 your permissions from changing state.
 
-## A real run
+## CSV example
 
-The real example fixes a small CSV reader bug with OpenAI Codex and Google's
-Antigravity CLI (`agy`). Both CLIs must be installed and signed in. A real run
-uses your agent quota, so keep the task small and review the diff and checks.
+From the checkout, reproduce the CSV fix with offline stand-ins for OpenAI
+Codex and Google’s Antigravity CLI (`agy`). A live run requires installed,
+signed-in CLIs, uses your quota and can change files. Review the diff and checks.
 
 ```sh
-./examples/real/run.sh            # --dry-run uses offline stand-ins instead
+./examples/real/run.sh --dry-run
 ```
 
-Output of one real run on 24 December 2026, without the test details:
+Excerpt from an offline run with the bundled stand-in:
 
 ```text
 Trying codex (gpt-6.2-sol, medium)
@@ -134,9 +162,8 @@ Diff after the worker
 +    with open(path, newline="", encoding="utf-8-sig") as source:
 ```
 
-Antigravity (`gemini-4-neon`, medium) made the same change when it went first.
-This task is small enough for one attempt, so neither run shows a handover.
-The offline demo above does.
+Omit `--dry-run` only to use real workers. For the original live run notes,
+see `git show 24a330e:README.md`.
 
 ## Decisions and limits
 
@@ -157,9 +184,9 @@ The offline demo above does.
   Below 3% a provider sits out. Low balances reduce priority, particularly
   for harder tasks. Estimates cannot reserve capacity or predict a reset.
 - Exit 0 means verified, 2 a usage or setup error, 3 no stronger worker
-  left or a protected path changed, 4 paused for availability. Resume uses the original directory and
-  config path. A process guard kills the group on timeout or controller
-  death. A killed attempt may run again. Commands must tolerate partial
+  left or a protected path changed, 4 paused for availability. Resume uses
+  the original directory and config path. A process guard kills the group
+  on timeout or controller death. A killed attempt may run again. Commands must tolerate partial
   work. Processes that detach into another session can survive.
 - `--worktree` starts at committed HEAD. On success relay stages all
   nonignored changes, commits them and leaves a review branch. Unfinished
