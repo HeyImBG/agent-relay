@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -55,6 +56,38 @@ class RealExample(unittest.TestCase):
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0, output)
         self.assertIn("Trying antigravity (gemini-4-neon, medium)", output)
+
+    def test_antigravity_wrapper_grants_prompt_paths_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            work = root / "work"
+            work.mkdir()
+            fake = root / "agy"
+            fake.write_text("""#!/usr/bin/env python3
+import json, sys
+settings = sys.argv[sys.argv.index('--settings') + 1]
+print(json.dumps(json.loads(settings)))
+""")
+            fake.chmod(0o700)
+            prompt = "Verify with: /tmp/example-check.py"
+            result = subprocess.run(
+                [str(REAL / "agy-worker.sh"), "model-medium"], cwd=work,
+                env=dict(os.environ, PATH=f"{root}:{os.environ['PATH']}"),
+                input=prompt, text=True, capture_output=True, timeout=5,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            allow = json.loads(result.stdout)["permissions"]["allow"]
+            self.assertIn(f"read_file({work})", allow)
+            self.assertIn(f"write_file({work})", allow)
+            self.assertIn("read_file(/tmp/example-check.py)", allow)
+            self.assertNotIn("read_file(/tmp/unmentioned.py)", allow)
+            self.assertNotIn("read_file(/)", allow)
+
+    def test_readme_documents_antigravity_permissions(self):
+        readme = (ROOT / "README.md").read_text()
+        for token in ("session-only", "read_file", "write_file", "edit_file",
+                      "explicit absolute paths", "--dangerously-skip-permissions"):
+            self.assertIn(token, readme)
 
     def test_readme_uses_a_real_csv_step(self):
         readme = (ROOT / "README.md").read_text()

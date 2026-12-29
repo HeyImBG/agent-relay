@@ -85,6 +85,13 @@ illustrative commands and models, then run from that project. For a complete
 configuration using installed Codex and Antigravity CLIs, see the [real
 example](examples/real/relay.toml) and its [runner](examples/real/run.sh).
 
+The bundled Antigravity wrapper passes session-only settings to `agy`. It grants
+`read_file`, `write_file` and `edit_file` for the current task directory, plus
+`read_file` for explicit absolute paths found in the prompt, such as an external
+verification script. It allowlists only `python3`, `ls`, `cat` and `git` commands.
+Those grants let headless workers inspect the verifier and edit the task while
+keeping access narrow. The wrapper does not use `--dangerously-skip-permissions`.
+
 A worker receives the prompt on stdin in the task directory. The command
 is an argument array with optional `{model}` and `{effort}` replacements.
 Adapt other interfaces with a wrapper. Exit 75 signals exhausted quota.

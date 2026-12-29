@@ -12,6 +12,9 @@ with Path("calls").open("a") as log:
 Path("prompt").write_text(prompt)
 if model == "rewrite":
     Path("tests/check").write_text("touch ran; exit 0")
+if model == "denied":
+    print('agy: no output produced — a tool required the "read_file" permission that headless mode cannot prompt for, so it was auto-denied.')
+    raise SystemExit(0)
 if model == "rewind":
     sys.stdout.write("x" * 1000000 + "end")
     sys.stdout.seek(0)

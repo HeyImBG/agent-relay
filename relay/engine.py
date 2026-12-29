@@ -6,6 +6,7 @@ import time
 from . import process, protect, selection, state, workspace
 
 QUOTA_ERROR = re.compile(r"usage limit|quota exceeded|rate limit reached", re.I)
+PERMISSION_ERROR = re.compile(r"(?:no output produced.*permission|permission check failed).*auto-denied", re.I | re.S)
 
 
 def check(task, command):
@@ -58,14 +59,19 @@ def attempt(task, worker, retry):
     task["interrupted"] = False
     before = passed(task["progress"])
     violation = protect.changed(task)
-    if not violation:
+    unavailable = bool(PERMISSION_ERROR.search(output)) and not workspace.changes(task)
+    if not violation and not unavailable:
         ok, detail = check(task, task["verify"])
         task["progress"] = steps(task)
         violation = protect.changed(task)
+    elif unavailable:
+        ok, detail = False, "worker reported denied permissions and made no changes"
     count = passed(task["progress"])
     total = len(task["steps"])
     if violation:
         result, detail = "protected", violation
+    elif unavailable:
+        result = "unavailable"
     elif code is not None and code < 0:
         result = "killed"
     elif code == 127:

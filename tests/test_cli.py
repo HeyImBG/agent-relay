@@ -93,6 +93,14 @@ for line in sys.stdin:
         self.assertEqual(task["status"], "passed")
         self.assertIn("file (test -f done) failed", (self.cwd / "prompt").read_text())
 
+    def test_permission_denial_is_unavailable_and_escalates(self):
+        self.workers("denied", "good")
+        task = self.start()
+        self.assertEqual(self.calls(), ["denied medium", "good medium"])
+        self.assertEqual(task["attempts"][0]["result"], "unavailable")
+        self.assertIn("permission", task["attempts"][0]["output"])
+        self.assertEqual(task["status"], "passed")
+
     def test_progress_earns_retry(self):
         self.workers("partial", "backup")
         self.start("--step", "title::test -f title", "--step", "body::test -f done")
