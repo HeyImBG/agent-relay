@@ -252,3 +252,9 @@ good = ["sh", "-c", "printf 'oops%4000d' 0"]""")
         self.assertEqual(second["status"], "passed")
         self.assertEqual(second["cwd"], str(other))
         self.command(*args[3:], "--worktree", expected=2)
+
+    def test_log_excerpt_uses_file_size_after_worker_rewinds_stdout(self):
+        self.workers("rewind")
+        output = self.start()["attempts"][0]["output"]
+        self.assertLess(len(output), 3100)
+        self.assertTrue(output.endswith("end"))

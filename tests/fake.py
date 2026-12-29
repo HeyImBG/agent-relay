@@ -12,6 +12,9 @@ with Path("calls").open("a") as log:
 Path("prompt").write_text(prompt)
 if model == "rewrite":
     Path("tests/check").write_text("touch ran; exit 0")
+if model == "rewind":
+    sys.stdout.write("x" * 1000000 + "end")
+    sys.stdout.seek(0)
 if model == "verbose":
     print("x" * 8000000, "last line")
 if model == "killed":
