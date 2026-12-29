@@ -85,7 +85,7 @@ def load(task_id):
         if not isinstance(progress, dict) or any(
                 type(row["passed"]) is not bool for row in progress.values()):
             raise ValueError
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError, TypeError, RecursionError) as error:
         raise ValueError(f"invalid task snapshot: {path.name}") from error
     return task
 

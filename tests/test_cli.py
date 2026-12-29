@@ -214,10 +214,10 @@ good = ["sh", "-c", "printf 'oops%4000d' 0"]""")
     def test_broken_history_does_not_block_other_tasks(self):
         self.workers("good")
         self.home.mkdir()
-        for i, contents in enumerate(("{", '{"status":"passed"}', "null")):
+        for i, contents in enumerate(("{", '{"status":"passed"}', "null", "[" * 5000)):
             path = self.home / f"{i:012d}.json"
             path.write_text(contents)
-            with self.subTest(contents=contents):
+            with self.subTest(contents=contents[:30]):
                 self.start()
                 self.command("resume", path.stem, expected=2)
                 self.assertEqual(path.read_text(), contents)
